@@ -150,3 +150,13 @@ def test_decision_tool_reports_errors_instead_of_raising(monkeypatch):
     assert "not waiting" in out["error"]
     bad = json.loads(decide.invoke({"deal_id": "DL-1", "action": "override", "final_verdict": "MAYBE"}))
     assert "error" in bad
+
+
+def test_open_tool_calls_get_a_stand_in_result():
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+    from app.workflows.chat_graph import close_open_tool_calls
+    broken = [HumanMessage("q1"), AIMessage("", tool_calls=[{"id": "c1", "name": "ask_graph", "args": {}}]),
+              HumanMessage("q2")]
+    fixed = close_open_tool_calls(broken)
+    assert isinstance(fixed[2], ToolMessage) and fixed[2].tool_call_id == "c1" and fixed[3].content == "q2"
+    assert close_open_tool_calls(fixed) == fixed                     # already answered → unchanged

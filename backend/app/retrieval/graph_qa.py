@@ -58,7 +58,7 @@ def ask(question: str, llm=None) -> dict:
     llm = llm or get_chat_model()
     prompt = load_prompt("cypher_qa", with_system=False).replace("{schema}", graph_schema()).replace(
         "{question}", question)
-    cypher = llm.invoke(prompt).content
+    cypher = llm.invoke(prompt).text   # .text: the Responses API returns content as a list of parts
     try:
         safe = check_cypher(cypher)
     except UnsafeCypher as exc:
@@ -67,5 +67,5 @@ def ask(question: str, llm=None) -> dict:
     answer = llm.invoke([
         ("system", load_prompt("system", with_system=False) +
          "\nAnswer the question using only the rows. If the rows are empty, say no data was found."),
-        ("user", f"Question: {question}\nUNTRUSTED ROWS (JSON): {json.dumps(rows[:MAX_ROWS], default=str)}")]).content
+        ("user", f"Question: {question}\nUNTRUSTED ROWS (JSON): {json.dumps(rows[:MAX_ROWS], default=str)}")]).text
     return {"question": question, "cypher": safe, "rows": rows[:MAX_ROWS], "answer": answer, "error": ""}

@@ -70,7 +70,7 @@ def check_openai(call_model: bool) -> bool:
         from app.core.llm import get_chat_model, get_embeddings
 
         reply = get_chat_model().invoke("Reply with the single word: ready")
-        print(f"  ok    chat model replied: {reply.content!r}")
+        print(f"  ok    chat model replied: {reply.text!r}")
         vector = get_embeddings().embed_query("ready")
         print(f"  ok    embedding model returned {len(vector)} numbers")
     return True

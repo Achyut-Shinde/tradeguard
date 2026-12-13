@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from typing import Annotated, TypedDict
 
+import logging
+
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
@@ -25,6 +27,9 @@ from app.workflows.checkpoint import get_checkpointer
 
 MAX_MESSAGES = 24    # above this, older messages are folded into the summary
 KEEP_MESSAGES = 8    # most recent messages kept word for word
+
+
+log = logging.getLogger(__name__)
 
 
 class ChatState(TypedDict, total=False):
@@ -61,11 +66,29 @@ def _transcript(messages: list[AnyMessage]) -> str:
     for m in messages:
         if isinstance(m, HumanMessage):
             lines.append(f"User: {m.content}")
-        elif isinstance(m, AIMessage) and m.content:
-            lines.append(f"Assistant: {m.content}")
+        elif isinstance(m, AIMessage) and m.text:
+            lines.append(f"Assistant: {m.text}")
         elif isinstance(m, ToolMessage):
             lines.append(f"Tool {m.name} returned: {str(m.content)[:400]}")
     return "\n".join(lines)
+
+
+def _tool_error(e: Exception) -> str:
+    log.exception("chat tool failed", exc_info=e)
+    return "The tool failed and returned no result. Tell the user briefly and offer another way to answer."
+
+
+def close_open_tool_calls(messages: list) -> list:
+    """Add a stand-in result for any tool call that never got one (e.g. a turn that crashed mid-tool), so the
+    model API doesn't reject the whole chat history."""
+    answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+    out = []
+    for m in messages:
+        out.append(m)
+        if isinstance(m, AIMessage):
+            out += [ToolMessage("No result: this step did not finish.", tool_call_id=c["id"], name=c["name"])
+                    for c in m.tool_calls if c["id"] not in answered]
+    return out
 
 
 def compile_chat_workflow(chat_id: str, llm=None, checkpointer=None, actor: dict | None = None):
@@ -75,7 +98,7 @@ def compile_chat_workflow(chat_id: str, llm=None, checkpointer=None, actor: dict
     with_tools = model.bind_tools(tools)
 
     def agent(state: ChatState) -> ChatState:
-        return {"messages": [with_tools.invoke([_system(state), *state["messages"]])]}
+        return {"messages": [with_tools.invoke([_system(state), *close_open_tool_calls(state["messages"])])]}
 
     def route(state: ChatState) -> str:
         last = state["messages"][-1]
@@ -92,12 +115,12 @@ def compile_chat_workflow(chat_id: str, llm=None, checkpointer=None, actor: dict
                        "transcript into a concise summary (max 200 words): suppliers and entity IDs discussed, "
                        "verdicts and key numbers exactly as stated, the user's goals and open questions."),
             ("user", f"PREVIOUS MEMORY:\n{state.get('summary') or '(none)'}\n\nNEW TRANSCRIPT:\n{_transcript(old)}")
-        ]).content
+        ]).text
         return {"summary": summary, "messages": [RemoveMessage(id=m.id) for m in old]}
 
     builder = StateGraph(ChatState)
     builder.add_node("agent", agent)
-    builder.add_node("tools", ToolNode(tools))
+    builder.add_node("tools", ToolNode(tools, handle_tool_errors=_tool_error))
     builder.add_node("remember", remember)
     builder.add_edge(START, "agent")
     builder.add_conditional_edges("agent", route, {"tools": "tools", "remember": "remember"})
