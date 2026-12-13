@@ -127,3 +127,29 @@ def test_proxy_header_ignored_unless_trusted(monkeypatch):
     assert client_key(Request(scope)) == "127.0.0.1"
     monkeypatch.setattr(get_settings(), "trust_proxy", True)
     assert client_key(Request(scope)) == "203.0.113.9"
+
+
+def test_parallel_failures_cannot_pass_the_account_cap():
+    from concurrent.futures import ThreadPoolExecutor
+
+    from fastapi import HTTPException
+
+    from app.core.security import RateLimiter
+    lim = RateLimiter()
+
+    def attempt(_):
+        try:
+            lim.check("victim@example.test", "login_failures", 30)
+            return True
+        except HTTPException:
+            return False
+    with ThreadPoolExecutor(16) as pool:
+        assert sum(pool.map(attempt, range(100))) == 30
+
+
+def test_same_account_signed_in_on_many_devices(app_client):
+    devices = [signed_in(app_client, "analyst@example.test", "test-pass-1") for _ in range(3)]
+    assert all(d.get("/web/auth/me").status_code == 200 for d in devices)
+    devices[0].post("/web/auth/logout")                       # one person signing out…
+    assert devices[0].get("/web/auth/me").status_code == 401
+    assert all(d.get("/web/auth/me").status_code == 200 for d in devices[1:])   # …doesn't affect the others

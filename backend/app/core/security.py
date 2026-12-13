@@ -60,9 +60,12 @@ class RateLimiter:
             if record:
                 hits.append(now)
 
-    def record(self, key: str, bucket: str) -> None:
+    def release(self, key: str, bucket: str) -> None:
+        """Give back the newest hit (e.g. a sign-in reserved as a failure turned out to succeed)."""
         with self._lock:
-            self._hits[(key, bucket)].append(time.monotonic())
+            hits = self._hits[(key, bucket)]
+            if hits:
+                hits.pop()
 
     def reset(self) -> None:
         with self._lock:

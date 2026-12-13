@@ -21,12 +21,14 @@ class Login(BaseModel):
 def login(body: Login, response: Response) -> dict:
     # Each IP gets 10 tries a minute (route dependency). Per account, only FAILED tries count, with a higher
     # cap: guessing from many IPs is slowed, but one stranger cannot lock the real owner out.
+    # The slot is reserved atomically before checking the password (parallel requests can't slip past the
+    # cap) and given back when the sign-in succeeds.
     account = auth.normalize(body.email)
-    limiter.check(account, "login_failures", LIMITS["login_failures"], record=False)
+    limiter.check(account, "login_failures", LIMITS["login_failures"])
     user = auth.authenticate(body.email, body.password)
     if user is None:
-        limiter.record(account, "login_failures")
         raise HTTPException(401, "Email or password is incorrect.")
+    limiter.release(account, "login_failures")
     response.set_cookie(auth.COOKIE, auth.start_session(user["email"]), max_age=auth.SESSION_HOURS * 3600,
                         httponly=True, samesite="strict", secure=get_settings().cookie_secure, path="/")
     return user
