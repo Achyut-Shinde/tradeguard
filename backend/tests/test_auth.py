@@ -98,11 +98,23 @@ def test_internal_api_is_admin_only(app_client):
     assert analyst.get("/chats").status_code == 403
 
 
-def test_login_limit_per_account_and_spoofed_ip(app_client):
-    client = TestClient(app_client)
+def test_spoofed_ip_header_gives_no_extra_tries(app_client):
+    client = TestClient(app_client)          # TRUST_PROXY is off: the header is ignored
     codes = [client.post("/web/auth/login", json={"email": "officer@example.test", "password": "bad"},
                          headers={"X-Real-IP": f"10.0.0.{i}"}).status_code for i in range(12)]
     assert codes[-1] == 429
+
+
+def test_account_cap_counts_failures_only(app_client, monkeypatch):
+    from app.core.config import get_settings
+    monkeypatch.setattr(get_settings(), "trust_proxy", True)    # behind nginx: one real IP per visitor
+    client = TestClient(app_client, client=("127.0.0.1", 50000))
+    login = lambda ip, pw: client.post("/web/auth/login", headers={"X-Real-IP": ip},  # noqa: E731
+                                       json={"email": "officer@example.test", "password": pw}).status_code
+    assert all(login("10.0.1.1", "test-pass-2") == 200 for _ in range(5))   # successes don't count
+    assert {login(f"10.0.2.{i // 9}", "bad") for i in range(30)} == {401}    # 30 failures from 4 IPs
+    assert login("10.0.3.1", "test-pass-2") == 429                           # now paused for everyone
+    assert login("10.0.3.1", "bad") == 429
 
 
 def test_proxy_header_ignored_unless_trusted(monkeypatch):

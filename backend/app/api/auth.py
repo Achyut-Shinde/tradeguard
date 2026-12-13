@@ -19,10 +19,13 @@ class Login(BaseModel):
 
 @router.post("/login", dependencies=[Depends(rate_limit("login"))])
 def login(body: Login, response: Response) -> dict:
-    # per account too, so changing IP (or faking one) does not give more tries
-    limiter.check(auth.normalize(body.email), "login_account", LIMITS["login_account"])
+    # Each IP gets 10 tries a minute (route dependency). Per account, only FAILED tries count, with a higher
+    # cap: guessing from many IPs is slowed, but one stranger cannot lock the real owner out.
+    account = auth.normalize(body.email)
+    limiter.check(account, "login_failures", LIMITS["login_failures"], record=False)
     user = auth.authenticate(body.email, body.password)
     if user is None:
+        limiter.record(account, "login_failures")
         raise HTTPException(401, "Email or password is incorrect.")
     response.set_cookie(auth.COOKIE, auth.start_session(user["email"]), max_age=auth.SESSION_HOURS * 3600,
                         httponly=True, samesite="strict", secure=get_settings().cookie_secure, path="/")

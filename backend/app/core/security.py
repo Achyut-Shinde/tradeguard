@@ -46,7 +46,8 @@ class RateLimiter:
         self._hits: dict[tuple[str, str], deque] = defaultdict(deque)
         self._lock = threading.Lock()
 
-    def check(self, key: str, bucket: str, limit: int, window: float = 60.0) -> None:
+    def check(self, key: str, bucket: str, limit: int, window: float = 60.0, record: bool = True) -> None:
+        """Raise 429 when the window is full; otherwise count this hit (unless record=False)."""
         now = time.monotonic()
         with self._lock:
             hits = self._hits[(key, bucket)]
@@ -56,7 +57,12 @@ class RateLimiter:
                 retry = int(window - (now - hits[0])) + 1
                 raise HTTPException(429, "Too many requests. Please wait a moment and try again.",
                                     headers={"Retry-After": str(retry)})
-            hits.append(now)
+            if record:
+                hits.append(now)
+
+    def record(self, key: str, bucket: str) -> None:
+        with self._lock:
+            self._hits[(key, bucket)].append(time.monotonic())
 
     def reset(self) -> None:
         with self._lock:
@@ -64,7 +70,7 @@ class RateLimiter:
 
 
 limiter = RateLimiter()
-LIMITS = {"chat": 20, "read": 120, "graph": 60, "report": 10, "login": 10, "login_account": 10}
+LIMITS = {"chat": 20, "read": 120, "graph": 60, "report": 10, "login": 10, "login_failures": 30}
 
 
 LOOPBACK = {"127.0.0.1", "::1"}
