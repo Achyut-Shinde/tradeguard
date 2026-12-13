@@ -10,6 +10,7 @@ from langchain_openai import AzureChatOpenAI, AzureOpenAIEmbeddings, ChatOpenAI,
 from app.core.config import get_settings
 
 DEFAULT_AZURE_API_VERSION = "2025-04-01-preview"
+RESPONSES_MIN_VERSION = "2025-03-01"      # Azure serves the Responses API from 2025-03-01-preview on
 
 
 def _has(secret) -> bool:
@@ -32,6 +33,13 @@ def _azure_args() -> dict:
             "api_version": s.azure_openai_api_version.strip() or DEFAULT_AZURE_API_VERSION}
 
 
+def _chat_api_version() -> str:
+    """The configured version, raised to one that has the Responses API if it is older (embeddings keep it)."""
+    version = _azure_args()["api_version"]
+    dated = version[:10].replace("-", "").isdigit()
+    return DEFAULT_AZURE_API_VERSION if dated and version[:10] < RESPONSES_MIN_VERSION else version
+
+
 def _require() -> str:
     name = provider()
     if name is None:
@@ -44,8 +52,10 @@ def get_chat_model() -> ChatOpenAI:
     """The one chat model (gpt-6-luna) used by every LLM step."""
     s = get_settings()
     if _require() == "azure":
-        return AzureChatOpenAI(azure_deployment=s.azure_openai_chat_deployment, **_azure_args(),
-                               timeout=120, max_retries=2)
+        # Responses API: this Azure deployment rejects tools + reasoning on /chat/completions
+        return AzureChatOpenAI(azure_deployment=s.azure_openai_chat_deployment,
+                               **{**_azure_args(), "api_version": _chat_api_version()},
+                               use_responses_api=True, timeout=120, max_retries=2)
     return ChatOpenAI(model=s.openai_model, api_key=s.openai_api_key, timeout=120, max_retries=2)
 
 
