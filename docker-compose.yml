@@ -13,9 +13,10 @@ services:
     environment:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?set NEO4J_PASSWORD in backend/.env}
       NEO4J_PLUGINS: '["apoc"]'                 # langchain-neo4j uses APOC to read the graph schema
-      NEO4J_server_memory_heap_initial__size: 1G
-      NEO4J_server_memory_heap_max__size: 2G
-      NEO4J_server_memory_pagecache_size: 1G
+      # memory: defaults suit 8 GB+; on a 4 GB server set NEO4J_HEAP_MAX=1G, NEO4J_PAGECACHE=768M in backend/.env
+      NEO4J_server_memory_heap_initial__size: ${NEO4J_HEAP_INITIAL:-512M}
+      NEO4J_server_memory_heap_max__size: ${NEO4J_HEAP_MAX:-2G}
+      NEO4J_server_memory_pagecache_size: ${NEO4J_PAGECACHE:-1G}
       NEO4J_dbms_security_procedures_unrestricted: apoc.*
     volumes:
       - neo4j_data:/data
