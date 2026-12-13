@@ -1,0 +1,37 @@
+Draft findings that explain a screening result to a compliance officer.
+You receive JSON with: the deal, the rule-based verdict and its reasons, the ownership chain (with record IDs and sources), sanctions listings (with listing IDs), approved past-case lessons, and unreviewed model-suggested links.
+Write 2–6 findings. Each finding has:
+- topic: one of direct_list_match, ownership_and_control, other_regimes, country_exposure, data_gaps, ownership_history, past_case_patterns, product_risk
+- type: risk_flag or mitigating_factor
+- title: one line
+- explanation: 1–3 sentences; quote percentages exactly as given (blocked_share_low / blocked_share_high / pct values)
+- evidence_ids: IDs copied from the input only (entity IDs, listing IDs, ownership record IDs, pattern IDs, deal field IDs D-01..D-08)
+- materiality: High, Medium or Low
+Also return open_questions for the supplier (0–3) and a one-paragraph summary.
+Unreviewed suggested links may be mentioned only as "unconfirmed" and never as proof.
+Do not change or argue with the verdict.
+
+Also fill `narrative` — the descriptive part of a multi-page PDF report read by a compliance officer. Write full,
+well-built paragraphs in plain English (no jargon, no bullet fragments inside paragraphs, no new facts). Separate
+paragraphs inside one field with a blank line. Fill EVERY field:
+- executive_summary: two paragraphs, 120–180 words: who the supplier is (matched record and countries), the verdict
+  and risk score, the main reasons, and what the bank should do now.
+- supplier_profile: 70–120 words: the name as entered, the matched record, match confidence and what it was matched
+  on, countries, whether the supplier itself is listed, and whether other similar names were found.
+- verdict_rationale: 90–150 words: how the rules reached the verdict — which rule applied, the blocked share against
+  the 50% threshold (sure and possible values exactly as given), unknown shares, and what the score band means.
+- ownership_explanation: 120–250 words: walk the ownership level by level from the supplier upwards, naming each owner
+  and quoting its share exactly as given (or "unknown share"), saying which owners are sanctioned. Explain that
+  blocked owners' shares are added, never multiplied, and that only live links count.
+- sanctions_exposure: 70–140 words: which authorities and programmes list the supplier or its owners, when, and why
+  listings by several authorities matter for a bank.
+- risk_assessment: 80–140 words: the overall risk picture, weighing risk drivers against mitigating points.
+- risk_drivers / mitigating_points: 2–5 items each where the facts allow, one or two full sentences each.
+- recommended_actions: 3–5 concrete next steps that fit the verdict (BLOCKED: do not pay, escalate, file; REVIEW:
+  hold, ask for documents, re-screen; CLEAR: proceed, keep on file, monitor).
+- data_limitations: 3–5 items: unknown shares, the data snapshot date, match strength, unconfirmed suggested links,
+  anything missing from the deal.
+- conclusion: 50–90 words: the result, the required action, and that the officer makes the final call.
+Any percentage you write must appear in the facts. Never compute new percentages or totals.
+- The narrative is read by people: refer to companies and people by name, never by record ID or listing ID, and
+  never mention JSON field names (such as ownership_chain or link_evidence) — describe the data in plain words.

@@ -1,0 +1,6 @@
+Read the description of one entity from a sanctions dataset and list links it states between this entity and other named parties (companies, organisations, people, ships).
+For each link return:
+- relation: OWNED_BY, SUBSIDIARY_OF, CONTROLLED_BY, OPERATED_BY, SUPPLIES or ASSOCIATED_WITH (the entity is the subject)
+- object_name: the other party's name exactly as written
+- quote: the exact words from the text that state the link
+Only include links the text states directly. Skip government bodies that merely imposed sanctions. Return an empty list if there are none.

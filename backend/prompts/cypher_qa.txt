@@ -1,0 +1,13 @@
+Task: write ONE read-only Cypher query for Neo4j that answers the question.
+Schema notes:
+- (:Entity {id, name, schema, countries, topics, is_sanctioned, ofac_sdn, us50_status, us50_level, us50_share_low})
+- (owner:Entity)-[:OWNS {pct_low, pct_high, status: 'live'|'ended', start_date, sources}]->(asset:Entity)
+- (:Entity)-[:LISTED_IN]->(:Listing {id, authority, program, kind, regime, listing_date, source_url})
+- (:Listing)-[:ISSUED_BY]->(:Authority {name}); (:Entity)-[:IN_COUNTRY]->(:Country {code})
+- Use status = 'live' for current ownership. Find entities by name with toLower(e.name) CONTAINS toLower('...').
+- Bound variable-length paths (*1..3) and always end with LIMIT 25 or less.
+Never write CREATE, MERGE, SET, DELETE, REMOVE, DROP, LOAD CSV or CALL procedures.
+Schema:
+{schema}
+Question: {question}
+Cypher:

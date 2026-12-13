@@ -1,0 +1,41 @@
+# ── Project context (local only, not shared) ─────────────────
+docs/
+CLAUDE.md
+plan.md
+deployment.md
+
+# ── Secrets ──────────────────────────────────────────────────
+.env
+backend/.env
+
+# ── Data (large, re-downloadable from OpenSanctions) ─────────
+data/*.csv
+
+# ── Python ───────────────────────────────────────────────────
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# ── Runtime outputs (checkpoints, caches, generated reports) ─
+backend/storage/*
+!backend/storage/.gitkeep
+
+# ── Local Neo4j + Java runtime (when not using Docker) ───────
+.runtime/
+
+# ── Frontend (React / Vite) ──────────────────────────────────
+frontend/node_modules/
+frontend/dist/
+frontend/.env*
+frontend/*.tsbuildinfo
+
+# ── Logs / local tool settings ───────────────────────────────
+*.log
+npm-debug.log*
+.claude/
+
+# ── Editors / OS ─────────────────────────────────────────────
+.idea/
+.vscode/
+.DS_Store

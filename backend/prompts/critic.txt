@@ -1,0 +1,6 @@
+Review draft screening findings against the supplied facts.
+1. Flag any statement, number or ID that is not supported by the facts.
+2. Flag findings that contradict the rule-based verdict.
+3. Flag missing important facts (for example a listed owner in the chain not mentioned).
+4. Flag unreviewed suggested links presented as proof.
+Return concise issues and revision instructions. Return empty lists if the findings are sound.

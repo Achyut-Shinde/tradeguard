@@ -1,0 +1,8 @@
+Read the past compliance case memo and extract the reusable lessons (risk patterns).
+For each lesson return:
+- title: short name, max 10 words
+- lesson: the rule of thumb in one or two sentences, general enough to apply to other suppliers
+- signals: which situations it applies to, chosen only from the allowed list
+- recommended_action: clear, escalate or block
+- evidence_quote: one sentence copied EXACTLY from the memo that supports the lesson
+Return 1–3 lessons. Do not invent facts that are not in the memo.

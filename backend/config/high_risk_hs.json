@@ -1,0 +1,15 @@
+{
+  "_about": "Small hand-made list of high-risk HS codes for the optional product alert (version 1). Based on the Common High Priority List (CHPL) tiers 1–2; not a full export-control classification. Matching is by prefix: '8542' matches '8542.31'.",
+  "codes": {
+    "8542.31": "Processors and controllers (CHPL Tier 1)",
+    "8542.32": "Memories (CHPL Tier 1)",
+    "8542.33": "Amplifiers (CHPL Tier 1)",
+    "8542.39": "Other integrated circuits (CHPL Tier 1)",
+    "8517.62": "Machines for receiving/transmitting data (CHPL Tier 2)",
+    "8526.91": "Radio navigational aid apparatus (CHPL Tier 2)",
+    "8532": "Capacitors (CHPL Tier 3)",
+    "8541": "Diodes, transistors, semiconductor devices (CHPL Tier 2/3)",
+    "8471": "Computers and data-processing units (CHPL Tier 3)",
+    "8807": "Aircraft and drone parts (CHPL Tier 3)"
+  }
+}

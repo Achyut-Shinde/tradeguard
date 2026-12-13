@@ -1,0 +1,40 @@
+[project]
+name = "tradeguard-backend"
+version = "0.1.0"
+description = "TradeGuard AI: GraphRAG sanctions screening backend (Neo4j + LangChain + LangGraph)"
+readme = "../README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # LLM + RAG + workflows
+    "langchain>=0.3",
+    "langchain-openai>=0.3",
+    "langchain-neo4j>=0.4",
+    "langgraph>=0.4",
+    "langgraph-checkpoint-sqlite>=2.0",
+    # Graph database
+    "neo4j>=5.28",
+    # Data, matching, config
+    "pandas>=2.2",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "rapidfuzz>=3.10",
+    # API + exports
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "openpyxl>=3.1",
+    "reportlab>=4.2",
+    "httpx>=0.29.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

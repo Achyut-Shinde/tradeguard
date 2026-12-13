@@ -1,0 +1,20 @@
+{
+  "_about": "Classifies each listing in sanctions.csv by authority name (regex, case-insensitive, first match wins). 'kind' says what the listing is; only kind=sanction counts as a sanctions listing in evidence. 'regime' groups authorities for reports. Entity-level sanctioned status comes from nodes.csv (is_sanctioned), not from this file.",
+  "kinds": [
+    {"kind": "port_detention", "pattern": "Memorandum of Understanding|\\bMoU\\b"},
+    {"kind": "export_control", "pattern": "Bureau of Industry and Security|Entity List|Denied Persons|ITAR|Nonproliferation|Executive Office for Control & Non-proliferation|Ministry of Economy, Trade and Industry"},
+    {"kind": "regulatory", "pattern": "Insolvency Service|Financial Industry Regulatory Authority|National Stock Exchange|Federal Reserve|Comptroller of the Currency|Norges Bank|Securities|Stock Exchange"},
+    {"kind": "law_enforcement", "pattern": "INTERPOL|Migration Department|Homeland Security|Customs and Border Protection"},
+    {"kind": "military_list", "pattern": "Department of Defense"},
+    {"kind": "sanction", "pattern": ".*"}
+  ],
+  "regimes": [
+    {"regime": "US", "pattern": "OFAC|Office of Foreign Assets Control|State Department|U\\.S\\.|US |United States|Department of Commerce|Bureau of Industry|Financial Crimes Enforcement|Department of Defense|Homeland Security"},
+    {"regime": "EU", "pattern": "European Union|Directorate.General for Financial Stability|\\bEU\\b"},
+    {"regime": "UK", "pattern": "Foreign, Commonwealth & Development Office|HM Treasury|UK |Insolvency Service"},
+    {"regime": "UN", "pattern": "United Nations|\\bUN\\b"},
+    {"regime": "CH", "pattern": "State Secretariat for Economic Affairs|SECO"},
+    {"regime": "UA", "pattern": "National Security and Defense Council|України|Ukrain"},
+    {"regime": "OTHER", "pattern": ".*"}
+  ]
+}

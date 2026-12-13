@@ -1,0 +1,80 @@
+/* ─────────────────────────────────────────────────────────────
+   TradeGuard design tokens — "Ink & Signal"
+   One palette, two themes. Never hard-code colours in components:
+   use these variables (or the Tailwind names mapped in index.css).
+   ───────────────────────────────────────────────────────────── */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b0f14; /* ink — page */
+  --bg-sunken: #080b0f; /* sidebar, graph backdrop */
+  --surface: #121821; /* cards, inputs */
+  --surface-2: #18202b; /* hover, raised */
+  --line: #1f2a36; /* hairlines */
+  --line-strong: #2c3a4a;
+  --text: #e7e3da; /* paper */
+  --text-muted: #8a94a3;
+  --text-faint: #5c6675;
+  --accent: #7fd1c7; /* signal mint-teal — the ONLY accent */
+  --accent-strong: #a6e3da;
+  --accent-ink: #0b0f14; /* text on accent */
+  --accent-soft: rgb(127 209 199 / 0.12);
+  --blocked: #e0625e;
+  --blocked-soft: rgb(224 98 94 / 0.14);
+  --review: #e0a94a;
+  --review-soft: rgb(224 169 74 / 0.14);
+  --clear: #6cb87a;
+  --clear-soft: rgb(108 184 122 / 0.14);
+  --node-other: #6b7686; /* graph: ordinary entity */
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -16px rgb(0 0 0 / 0.7);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f5f2ec; /* paper */
+  --bg-sunken: #ece7de;
+  --surface: #ffffff;
+  --surface-2: #f8f6f1;
+  --line: #e2dcd0;
+  --line-strong: #cfc7b8;
+  --text: #14181f; /* ink */
+  --text-muted: #5d6573;
+  --text-faint: #8d95a1;
+  --accent: #0f7c72;
+  --accent-strong: #0a5e56;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(15 124 114 / 0.09);
+  --blocked: #c23f3b;
+  --blocked-soft: rgb(194 63 59 / 0.09);
+  --review: #b07a12;
+  --review-soft: rgb(176 122 18 / 0.1);
+  --clear: #3d8a4b;
+  --clear-soft: rgb(61 138 75 / 0.1);
+  --node-other: #8b93a0;
+  --shadow: 0 1px 2px rgb(20 24 31 / 0.04), 0 10px 30px -18px rgb(20 24 31 / 0.25);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+:root {
+  --font-display: 'Bricolage Grotesque Variable', 'Geist Variable', ui-sans-serif, sans-serif;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --sidebar-w: 280px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+}
+
+:root,
+[data-theme='dark'] {
+  --accent-glow: rgb(127 209 199 / 0.16);
+  --grain-opacity: 0.035;
+}
+[data-theme='light'] {
+  --accent-glow: rgb(15 124 114 / 0.12);
+  --grain-opacity: 0.025;
+}

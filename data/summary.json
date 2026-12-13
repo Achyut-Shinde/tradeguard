@@ -1,0 +1,48 @@
+{
+  "run_date": "2026-12-11",
+  "lines_read": 3969876,
+  "ownership_links_active_in_file": 114573,
+  "ownership_links_ended_in_file": 97920,
+  "entities_flagged_in_file": {
+    "sanction": 55003,
+    "sanction.control": 29806,
+    "sanction.linked": 65063
+  },
+  "entities_selected_by_reason": {
+    "live_ownership_link": 115071,
+    "past_ownership_link_only": 73951,
+    "sanctioned_no_ownership_link": 34459
+  },
+  "entities_selected_total": 223481,
+  "nodes_written": 223204,
+  "nodes_written_by_type": {
+    "Company": 156313,
+    "Person": 55919,
+    "Organization": 6409,
+    "Vessel": 2377,
+    "LegalEntity": 1731,
+    "Airplane": 342,
+    "Asset": 62,
+    "PublicBody": 51
+  },
+  "selected_but_not_found_or_not_an_entity": 277,
+  "ownership_active_written": 114482,
+  "ownership_ended_written": 97857,
+  "self_owning_rows_skipped": {
+    "active": 91,
+    "ended": 63
+  },
+  "sanction_listings_written": 214121,
+  "settings": {
+    "mode": "relationships_only",
+    "max_nodes": null,
+    "hops": 3,
+    "fill": true,
+    "keep_unlinked_sanctioned": true,
+    "exclude_schemas": [
+      "Security"
+    ],
+    "sample_lines": 0
+  },
+  "runtime_seconds": 80.5
+}
