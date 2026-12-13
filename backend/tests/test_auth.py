@@ -188,3 +188,14 @@ def test_recall_in_a_user_chat_never_shows_admin_chats(app_client, monkeypatch):
     recall = tools.make_recall_tool(chat["id"], {"email": "officer@example.test", "role": "admin"})
     recall.invoke({"query": "Kestrel"})
     assert captured["owner"] == "analyst@example.test" and captured["is_admin"] is False
+
+
+def test_recall_in_an_admin_chat_skips_other_accounts(app_client):
+    from app.chat import store
+    mine = store.create_chat(owner="officer@example.test")
+    theirs = store.create_chat(owner="analyst@example.test")
+    store.add_message(theirs["id"], "user", "planted text", embedding=[1.0, 0.0])
+    store.add_message(mine["id"], "user", "my note", embedding=[1.0, 0.0])
+    other = store.create_chat(owner="officer@example.test")
+    hits = store.search([1.0, 0.0], exclude_chat=other["id"], owner="officer@example.test", is_admin=False)
+    assert [h["chat_id"] for h in hits] == [mine["id"]]

@@ -117,11 +117,11 @@ def make_recall_tool(chat_id: str, actor: dict | None = None):
     def recall_past_chats(query: str) -> str:
         """Search the user's earlier saved conversations (other chats) for messages related to the query."""
         from app.chat import store
-        # The chat owner's view, never the actor's: an admin typing in a user's chat must not pull other
-        # accounts' conversations into a chat that user can read.
-        owner, is_admin = chat_account(chat_id)
+        # Only chats the chat's owner started, even for admins: other accounts' text must not enter this chat
+        # (it would leak into a chat they can't see, or could steer the decision tool in an admin's chat).
+        owner = (store.get_chat(chat_id) or {}).get("owner", "")
         return _out(store.search(get_embeddings().embed_query(query), exclude_chat=chat_id,
-                                 owner=owner, is_admin=is_admin))
+                                 owner=owner, is_admin=False))
     return recall_past_chats
 
 
