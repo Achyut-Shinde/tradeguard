@@ -96,3 +96,22 @@ def test_assistant_decision_tool_respects_role(app_client):
 def test_internal_api_is_admin_only(app_client):
     analyst = signed_in(app_client, "analyst@example.test", "test-pass-1")
     assert analyst.get("/chats").status_code == 403
+
+
+def test_login_limit_per_account_and_spoofed_ip(app_client):
+    client = TestClient(app_client)
+    codes = [client.post("/web/auth/login", json={"email": "officer@example.test", "password": "bad"},
+                         headers={"X-Real-IP": f"10.0.0.{i}"}).status_code for i in range(12)]
+    assert codes[-1] == 429
+
+
+def test_proxy_header_ignored_unless_trusted(monkeypatch):
+    from starlette.requests import Request
+
+    from app.core.config import get_settings
+    from app.core.security import client_key
+    scope = {"type": "http", "client": ("127.0.0.1", 1), "headers": [(b"x-real-ip", b"203.0.113.9")]}
+    monkeypatch.setattr(get_settings(), "trust_proxy", False)
+    assert client_key(Request(scope)) == "127.0.0.1"
+    monkeypatch.setattr(get_settings(), "trust_proxy", True)
+    assert client_key(Request(scope)) == "203.0.113.9"

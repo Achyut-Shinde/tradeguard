@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     app_env: str = "development"                     # "production" hides /docs
     frontend_origins: str = "http://localhost:5173"  # comma-separated origins allowed by CORS
     cookie_secure: bool = False                      # true once the site is served over HTTPS
+    trust_proxy: bool = False                        # true only behind nginx that sets X-Real-IP
 
     # Paths
     data_dir: Path = PROJECT_ROOT / "data"

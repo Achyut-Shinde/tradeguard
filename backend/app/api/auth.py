@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.core import auth
 from app.core.config import get_settings
-from app.core.security import rate_limit
+from app.core.security import LIMITS, limiter, rate_limit
 
 router = APIRouter(prefix="/web/auth", tags=["web app"])
 
@@ -19,6 +19,8 @@ class Login(BaseModel):
 
 @router.post("/login", dependencies=[Depends(rate_limit("login"))])
 def login(body: Login, response: Response) -> dict:
+    # per account too, so changing IP (or faking one) does not give more tries
+    limiter.check(auth.normalize(body.email), "login_account", LIMITS["login_account"])
     user = auth.authenticate(body.email, body.password)
     if user is None:
         raise HTTPException(401, "Email or password is incorrect.")
