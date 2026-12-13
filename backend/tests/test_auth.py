@@ -104,9 +104,13 @@ def test_assistant_decision_tool_checks_who_is_typing(app_client, monkeypatch):
     chat = store.create_chat(owner="analyst@example.test")          # a user's chat…
     as_owner = {t.name: t for t in make_report_tools(chat["id"])}["submit_officer_decision"]
     assert "Only an admin" in as_owner.invoke({"deal_id": "DL-1", "action": "approve"})
-    admin = {"email": "officer@example.test", "role": "admin"}       # …where the admin types "approve"
+    admin = {"email": "officer@example.test", "role": "admin"}       # …where the admin types "approve":
     as_admin = {t.name: t for t in make_report_tools(chat["id"], admin)}["submit_officer_decision"]
-    assert "Only an admin" not in as_admin.invoke({"deal_id": "DL-1", "action": "approve"})
+    out = as_admin.invoke({"deal_id": "DL-1", "action": "approve"})   # another account's text → button only
+    assert "Use the Approve" in out and "officer" not in seen
+    own = store.create_chat(owner="officer@example.test")             # the admin's own chat: allowed
+    in_own = {t.name: t for t in make_report_tools(own["id"], admin)}["submit_officer_decision"]
+    in_own.invoke({"deal_id": "DL-1", "action": "approve"})
     assert seen["officer"] == "officer@example.test (via assistant)"
     user = {"email": "analyst@example.test", "role": "user"}
     as_user = {t.name: t for t in make_report_tools(chat["id"], user)}["submit_officer_decision"]
@@ -173,3 +177,14 @@ def test_same_account_signed_in_on_many_devices(app_client):
     devices[0].post("/web/auth/logout")                       # one person signing out…
     assert devices[0].get("/web/auth/me").status_code == 401
     assert all(d.get("/web/auth/me").status_code == 200 for d in devices[1:])   # …doesn't affect the others
+
+
+def test_recall_in_a_user_chat_never_shows_admin_chats(app_client, monkeypatch):
+    from app.chat import store, tools
+    captured = {}
+    monkeypatch.setattr(store, "search", lambda *a, **k: captured.update(k) or [])
+    monkeypatch.setattr(tools, "get_embeddings", lambda: type("E", (), {"embed_query": lambda self, q: [1.0]})())
+    chat = store.create_chat(owner="analyst@example.test")
+    recall = tools.make_recall_tool(chat["id"], {"email": "officer@example.test", "role": "admin"})
+    recall.invoke({"query": "Kestrel"})
+    assert captured["owner"] == "analyst@example.test" and captured["is_admin"] is False

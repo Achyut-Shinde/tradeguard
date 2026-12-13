@@ -117,7 +117,9 @@ def make_recall_tool(chat_id: str, actor: dict | None = None):
     def recall_past_chats(query: str) -> str:
         """Search the user's earlier saved conversations (other chats) for messages related to the query."""
         from app.chat import store
-        owner, is_admin = chat_account(chat_id, actor)
+        # The chat owner's view, never the actor's: an admin typing in a user's chat must not pull other
+        # accounts' conversations into a chat that user can read.
+        owner, is_admin = chat_account(chat_id)
         return _out(store.search(get_embeddings().embed_query(query), exclude_chat=chat_id,
                                  owner=owner, is_admin=is_admin))
     return recall_past_chats
@@ -178,6 +180,11 @@ def make_report_tools(chat_id: str, actor: dict | None = None) -> list:
         if not is_admin:
             return _out({"error": "Only an admin account can approve a report or change its verdict. "
                                   "The report is waiting for an admin."})
+        chat_owner = (store.get_chat(chat_id) or {}).get("owner", "")
+        if chat_owner and chat_owner != owner:
+            # Another account wrote this conversation; its text could steer the model. Decide by explicit click.
+            return _out({"error": "This chat belongs to another account. Use the Approve or Change verdict "
+                                  "button on the report card to record the decision."})
         try:
             decision = OfficerDecision(action=action.strip().lower(), reason=reason,
                                        final_verdict=final_verdict.strip().upper() or None,
