@@ -68,8 +68,9 @@ def _transcript(messages: list[AnyMessage]) -> str:
     return "\n".join(lines)
 
 
-def compile_chat_workflow(chat_id: str, llm=None, checkpointer=None):
-    tools = all_tools(chat_id)
+def compile_chat_workflow(chat_id: str, llm=None, checkpointer=None, actor: dict | None = None):
+    """actor = the signed-in account typing (decides what the report tools may do); None → the chat's owner."""
+    tools = all_tools(chat_id, actor)
     model = llm or get_chat_model()
     with_tools = model.bind_tools(tools)
 

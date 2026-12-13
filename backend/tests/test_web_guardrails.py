@@ -102,7 +102,7 @@ def client(monkeypatch, tmp_path):
 def test_web_chat_crud_hides_internals(client):
     from app.chat import store
     chat = client.post("/web/chats").json()
-    assert set(chat) == {"id", "title", "created_at", "updated_at"}
+    assert set(chat) == {"id", "title", "created_at", "updated_at", "owner"}
     store.add_message(chat["id"], "assistant", "hi", tools=["ask_graph"],
                       attachments=[{"deal_id": "DL-1", "status": "done", "verdict": "CLEAR"}])
     body = client.get(f"/web/chats/{chat['id']}").json()

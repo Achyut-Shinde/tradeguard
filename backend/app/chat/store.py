@@ -42,10 +42,11 @@ def _db() -> sqlite3.Connection:
 
 
 def _visible(owner: str | None, is_admin: bool) -> tuple[str, tuple]:
-    """SQL filter for the chats an account may see: its own (admins also see chats from before sign-in)."""
-    if owner is None:
+    """SQL filter for the chats an account may see: admins see every chat (they approve the reports drafted in
+    them); a user account sees its own."""
+    if owner is None or is_admin:
         return "1 = 1", ()
-    return ("(c.owner = ? OR (c.owner = '' AND ?))", (owner, int(is_admin)))
+    return "c.owner = ?", (owner,)
 
 
 def create_chat(title: str = "", deal_id: str = "", owner: str = "") -> dict:
@@ -58,7 +59,7 @@ def create_chat(title: str = "", deal_id: str = "", owner: str = "") -> dict:
 
 
 def can_see(chat: dict, owner: str, is_admin: bool) -> bool:
-    return chat.get("owner", "") == owner or (not chat.get("owner") and is_admin)
+    return is_admin or chat.get("owner", "") == owner
 
 
 def get_chat(chat_id: str) -> dict | None:

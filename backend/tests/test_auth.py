@@ -66,14 +66,24 @@ def test_login_is_rate_limited(app_client):
     assert codes[-1] == 429
 
 
-def test_chats_are_private_per_account(app_client):
+def test_admin_sees_every_chat_user_sees_own(app_client):
     analyst = signed_in(app_client, "analyst@example.test", "test-pass-1")
     officer = signed_in(app_client, "officer@example.test", "test-pass-2")
-    chat = analyst.post("/web/chats").json()
-    assert [c["id"] for c in analyst.get("/web/chats").json()] == [chat["id"]]
-    assert officer.get("/web/chats").json() == []
-    assert officer.get(f"/web/chats/{chat['id']}").status_code == 404
-    assert officer.delete(f"/web/chats/{chat['id']}").status_code == 404
+    mine = analyst.post("/web/chats").json()
+    theirs = officer.post("/web/chats").json()
+    assert mine["owner"] == "analyst@example.test"
+    assert [c["id"] for c in analyst.get("/web/chats").json()] == [mine["id"]]       # user: own chats only
+    assert analyst.get(f"/web/chats/{theirs['id']}").status_code == 404
+    assert {c["id"] for c in officer.get("/web/chats").json()} == {mine["id"], theirs["id"]}   # admin: all
+    assert officer.get(f"/web/chats/{mine['id']}").status_code == 200
+
+
+def test_same_user_account_shares_chats(app_client):
+    person_a = signed_in(app_client, "analyst@example.test", "test-pass-1")
+    chat = person_a.post("/web/chats").json()
+    person_a.post("/web/auth/logout")
+    person_b = signed_in(app_client, "analyst@example.test", "test-pass-1")
+    assert [c["id"] for c in person_b.get("/web/chats").json()] == [chat["id"]]
 
 
 def test_only_admin_decides(app_client):
@@ -84,13 +94,23 @@ def test_only_admin_decides(app_client):
     assert officer.post("/web/reports/DL-NOPE/decision", json={"action": "approve"}).status_code == 404
 
 
-def test_assistant_decision_tool_respects_role(app_client):
+def test_assistant_decision_tool_checks_who_is_typing(app_client, monkeypatch):
     from app.chat import store
     from app.chat.tools import make_report_tools
-    chat = store.create_chat(owner="analyst@example.test")
-    decide = {t.name: t for t in make_report_tools(chat["id"])}["submit_officer_decision"]
-    out = decide.invoke({"deal_id": "DL-1", "action": "approve"})
-    assert "Only an admin" in out
+    from app.workflows import screening_service
+    seen = {}
+    monkeypatch.setattr(screening_service, "decide", lambda deal, d: seen.update(officer=d.officer) or
+                        {"thread_id": deal, "status": "done", "verdict": {}})
+    chat = store.create_chat(owner="analyst@example.test")          # a user's chat…
+    as_owner = {t.name: t for t in make_report_tools(chat["id"])}["submit_officer_decision"]
+    assert "Only an admin" in as_owner.invoke({"deal_id": "DL-1", "action": "approve"})
+    admin = {"email": "officer@example.test", "role": "admin"}       # …where the admin types "approve"
+    as_admin = {t.name: t for t in make_report_tools(chat["id"], admin)}["submit_officer_decision"]
+    assert "Only an admin" not in as_admin.invoke({"deal_id": "DL-1", "action": "approve"})
+    assert seen["officer"] == "officer@example.test (via assistant)"
+    user = {"email": "analyst@example.test", "role": "user"}
+    as_user = {t.name: t for t in make_report_tools(chat["id"], user)}["submit_officer_decision"]
+    assert "Only an admin" in as_user.invoke({"deal_id": "DL-1", "action": "approve"})
 
 
 def test_internal_api_is_admin_only(app_client):

@@ -47,7 +47,7 @@ class Rename(BaseModel):
 
 
 def _chat_summary(c: dict) -> dict:
-    return {k: c[k] for k in ("id", "title", "created_at", "updated_at")}
+    return {**{k: c[k] for k in ("id", "title", "created_at", "updated_at")}, "owner": c.get("owner") or ""}
 
 
 def _admin(user: User) -> bool:
@@ -124,7 +124,7 @@ def stream_message(chat_id: str, body: Message, user: User = Depends(current_use
     chat = _chat(chat_id, user)
     if not llm_available():
         raise HTTPException(503, "The assistant is unavailable right now.")
-    return StreamingResponse(_sse(service.stream(chat["id"], body.content)), media_type="text/event-stream",
+    return StreamingResponse(_sse(service.stream(chat["id"], body.content, actor=user)), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 

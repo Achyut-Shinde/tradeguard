@@ -1302,3 +1302,14 @@ a:active {
     padding: 24px;
   }
 }
+.chat-owner {
+  margin-left: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 1px 6px;
+  color: var(--text-faint);
+  font: 500 9.5px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}

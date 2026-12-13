@@ -82,12 +82,12 @@ def _turn_tools(messages: list) -> list:
     return [m for m in messages[last_user:] if isinstance(m, ToolMessage)]
 
 
-def send(chat_id: str, text: str, use_scope: bool = True) -> dict:
+def send(chat_id: str, text: str, use_scope: bool = True, actor: dict | None = None) -> dict:
     chat = store.get_chat(chat_id)
     if chat is None:
         raise KeyError(chat_id)
     started = time.monotonic()
-    flow = compile_chat_workflow(chat_id)
+    flow = compile_chat_workflow(chat_id, actor=actor)
     guard = check_input(text, _history(flow, chat_id), use_scope=use_scope)
     if not guard.allowed:
         return _finish(chat, clean(text)[:MAX_INPUT_CHARS] or text, guard.text, [], None, started)
@@ -98,7 +98,7 @@ def send(chat_id: str, text: str, use_scope: bool = True) -> dict:
     return _finish(chat, guard.text, answer, _turn_tools(state["messages"]), state, started)
 
 
-def stream(chat_id: str, text: str, use_scope: bool = True) -> Iterator[dict]:
+def stream(chat_id: str, text: str, use_scope: bool = True, actor: dict | None = None) -> Iterator[dict]:
     """Same as send(), but yields events while it works:
     status (a step the user can understand), token (answer text), report, done, error."""
     chat = store.get_chat(chat_id)
@@ -108,7 +108,7 @@ def stream(chat_id: str, text: str, use_scope: bool = True) -> Iterator[dict]:
     started = time.monotonic()
     yield {"type": "status", "label": "Reading your question"}
     try:
-        flow = compile_chat_workflow(chat_id)
+        flow = compile_chat_workflow(chat_id, actor=actor)
         guard = check_input(text, _history(flow, chat_id), use_scope=use_scope)
         if not guard.allowed:
             result = _finish(chat, clean(text)[:MAX_INPUT_CHARS] or text, guard.text, [], None, started)

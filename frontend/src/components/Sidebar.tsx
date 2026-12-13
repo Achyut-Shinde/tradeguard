@@ -205,8 +205,12 @@ export default function Sidebar({
                         <button
                           className="min-w-0 flex-1 truncate px-2 py-2 text-left text-sm"
                           onClick={() => go(`/c/${c.id}`)}
+                          title={c.owner && c.owner !== account.email ? `Started by ${c.owner}` : undefined}
                         >
                           {c.title}
+                          {c.owner && c.owner !== account.email && (
+                            <span className="chat-owner">{c.owner.split('@')[0]}</span>
+                          )}
                         </button>
                         <button
                           aria-label={`Options for ${c.title}`}

@@ -18,6 +18,7 @@ export interface ChatSummary {
   title: string
   created_at: string
   updated_at: string
+  owner: string // account that started the chat ('' for chats from before sign-in)
 }
 
 export interface ReportRef {

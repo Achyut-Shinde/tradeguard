@@ -101,21 +101,23 @@ def past_case_lessons(topic: str) -> str:
     return _out(found or list_patterns("gold")[:5])
 
 
-def chat_account(chat_id: str) -> tuple[str, bool]:
-    """(owner email, is admin) of the account that owns the chat."""
+def chat_account(chat_id: str, actor: dict | None = None) -> tuple[str, bool]:
+    """(email, is admin) of the account typing in the chat: the signed-in actor when known, else the chat's owner."""
     from app.chat import store
     from app.core import auth
+    if actor:
+        return actor["email"], actor.get("role") == "admin"
     owner = (store.get_chat(chat_id) or {}).get("owner", "")
     account = auth.get_user(owner) if owner else None
     return owner, bool(account and account["role"] == "admin")
 
 
-def make_recall_tool(chat_id: str):
+def make_recall_tool(chat_id: str, actor: dict | None = None):
     @tool
     def recall_past_chats(query: str) -> str:
         """Search the user's earlier saved conversations (other chats) for messages related to the query."""
         from app.chat import store
-        owner, is_admin = chat_account(chat_id)
+        owner, is_admin = chat_account(chat_id, actor)
         return _out(store.search(get_embeddings().embed_query(query), exclude_chat=chat_id,
                                  owner=owner, is_admin=is_admin))
     return recall_past_chats
@@ -141,7 +143,7 @@ def _report_summary(view: dict) -> dict:
     }
 
 
-def make_report_tools(chat_id: str) -> list:
+def make_report_tools(chat_id: str, actor: dict | None = None) -> list:
     from app.chat import store
     from app.schemas.findings import OfficerDecision
     from app.workflows import screening_service
@@ -172,7 +174,7 @@ def make_report_tools(chat_id: str) -> list:
         ONLY call this when the user's latest message explicitly says to approve, or to override with a final
         verdict (BLOCKED / REVIEW / CLEAR) and a reason. Never choose the decision yourself.
         action: 'approve' or 'override'. Only admin accounts may decide."""
-        owner, is_admin = chat_account(chat_id)
+        owner, is_admin = chat_account(chat_id, actor)
         if not is_admin:
             return _out({"error": "Only an admin account can approve a report or change its verdict. "
                                   "The report is waiting for an admin."})
@@ -196,9 +198,9 @@ def make_report_tools(chat_id: str) -> list:
     return [create_screening_report, submit_officer_decision, report_status]
 
 
-def all_tools(chat_id: str) -> list:
+def all_tools(chat_id: str, actor: dict | None = None) -> list:
     return [screen_supplier, search_entities, entity_details, ownership_chain, ask_graph, past_case_lessons,
-            make_recall_tool(chat_id), *make_report_tools(chat_id)]
+            make_recall_tool(chat_id, actor), *make_report_tools(chat_id, actor)]
 
 
 def screening_context(deal_id: str) -> str:
