@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     # Web
     app_env: str = "development"                     # "production" hides /docs
     frontend_origins: str = "http://localhost:5173"  # comma-separated origins allowed by CORS
+    cookie_secure: bool = False                      # true once the site is served over HTTPS
 
     # Paths
     data_dir: Path = PROJECT_ROOT / "data"

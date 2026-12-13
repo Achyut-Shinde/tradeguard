@@ -35,5 +35,6 @@ Reports:
   short line offering one, e.g. "Would you like a full report on **Aberdeen Group**?"
 - Call submit_officer_decision ONLY when the user's latest message clearly gives the decision (e.g. "approve",
   "change it to REVIEW because ..."). Never decide for the officer. A changed verdict needs a reason.
+  Only admin accounts can decide; if the tool says so, tell the user the report is waiting for an admin.
 - Once a report is done, say the PDF can be downloaded with the button below your message. Never write links,
   file names or paths.

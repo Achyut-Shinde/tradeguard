@@ -2,6 +2,17 @@
 
 export type Verdict = 'BLOCKED' | 'REVIEW' | 'CLEAR'
 
+export interface Account {
+  email: string
+  role: 'admin' | 'user'
+}
+
+/** Fired when the session ends (expired or signed out elsewhere); the app returns to the sign-in page. */
+export const SIGNED_OUT = 'tg:signed-out'
+function signedOut() {
+  window.dispatchEvent(new Event(SIGNED_OUT))
+}
+
 export interface ChatSummary {
   id: string
   title: string
@@ -93,6 +104,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   })
+  if (res.status === 401 && !path.startsWith('/auth/')) signedOut()
   if (!res.ok) {
     let message = 'Something went wrong. Please try again.'
     try {
@@ -107,6 +119,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  /** The signed-in account, or null when nobody is signed in. */
+  me: () =>
+    request<Account>('/auth/me').catch((e) => {
+      if (e instanceof ApiError && e.status === 401) return null
+      throw e
+    }),
+  login: (email: string, password: string) =>
+    request<Account>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  logout: () => request<{ signed_out: boolean }>('/auth/logout', { method: 'POST', body: '{}' }),
+
   health: () => request<Health>('/health'),
 
   listChats: () => request<ChatSummary[]>('/chats'),
@@ -153,6 +175,7 @@ export async function streamMessage(
     body: JSON.stringify({ content }),
     signal,
   })
+  if (res.status === 401) signedOut()
   if (!res.ok || !res.body) {
     let message = 'The assistant is unavailable right now.'
     try {

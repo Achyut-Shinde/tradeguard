@@ -101,12 +101,23 @@ def past_case_lessons(topic: str) -> str:
     return _out(found or list_patterns("gold")[:5])
 
 
+def chat_account(chat_id: str) -> tuple[str, bool]:
+    """(owner email, is admin) of the account that owns the chat."""
+    from app.chat import store
+    from app.core import auth
+    owner = (store.get_chat(chat_id) or {}).get("owner", "")
+    account = auth.get_user(owner) if owner else None
+    return owner, bool(account and account["role"] == "admin")
+
+
 def make_recall_tool(chat_id: str):
     @tool
     def recall_past_chats(query: str) -> str:
         """Search the user's earlier saved conversations (other chats) for messages related to the query."""
         from app.chat import store
-        return _out(store.search(get_embeddings().embed_query(query), exclude_chat=chat_id))
+        owner, is_admin = chat_account(chat_id)
+        return _out(store.search(get_embeddings().embed_query(query), exclude_chat=chat_id,
+                                 owner=owner, is_admin=is_admin))
     return recall_past_chats
 
 
@@ -156,16 +167,19 @@ def make_report_tools(chat_id: str) -> list:
         return _out(_report_summary(view))
 
     @tool
-    def submit_officer_decision(deal_id: str, action: str, final_verdict: str = "", reason: str = "",
-                                officer: str = "") -> str:
+    def submit_officer_decision(deal_id: str, action: str, final_verdict: str = "", reason: str = "") -> str:
         """Record the officer's decision on a drafted report and generate the final PDF.
         ONLY call this when the user's latest message explicitly says to approve, or to override with a final
         verdict (BLOCKED / REVIEW / CLEAR) and a reason. Never choose the decision yourself.
-        action: 'approve' or 'override'."""
+        action: 'approve' or 'override'. Only admin accounts may decide."""
+        owner, is_admin = chat_account(chat_id)
+        if not is_admin:
+            return _out({"error": "Only an admin account can approve a report or change its verdict. "
+                                  "The report is waiting for an admin."})
         try:
             decision = OfficerDecision(action=action.strip().lower(), reason=reason,
                                        final_verdict=final_verdict.strip().upper() or None,
-                                       officer=(officer or "officer") + " (via assistant)")
+                                       officer=owner + " (via assistant)")
             view = screening_service.decide(deal_id, decision)
         except (ValueError, screening_service.ScreeningError) as exc:
             return _out({"error": str(exc)})
@@ -189,7 +203,8 @@ def all_tools(chat_id: str) -> list:
 
 def screening_context(deal_id: str) -> str:
     """Compact facts of a screened deal (from its saved report, else the paused screening) for the chat memory."""
-    if not deal_id:
+    from app.core.security import SAFE_ID
+    if not deal_id or not SAFE_ID.match(deal_id):
         return ""
     path = get_settings().storage_dir / "reports" / f"{deal_id}.json"
     if path.exists():

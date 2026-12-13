@@ -1,6 +1,7 @@
 """The deal the officer enters, and the retrieval result built from it."""
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
+from app.core.security import SAFE_ID
 from app.schemas.verdict import Verdict
 
 
@@ -15,6 +16,14 @@ class Deal(BaseModel):
     amount: float | None = None
     currency: str = "USD"
     payment_type: str = ""
+
+    @field_validator("deal_id")
+    @classmethod
+    def _safe_deal_id(cls, v: str) -> str:
+        """deal_id names report files, so it must be a plain ID (no '/', no '..')."""
+        if v and not SAFE_ID.match(v):
+            raise ValueError("deal_id may only use letters, digits and _ . : -")
+        return v
 
     def field_refs(self) -> dict[str, str]:
         """Stable field IDs (D-01...) so findings can cite the deal input."""

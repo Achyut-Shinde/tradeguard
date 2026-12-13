@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { MoreHorizontal, Moon, Network, PanelLeftClose, Plus, Search, Sun } from 'lucide-react'
+import { LogOut, MoreHorizontal, Moon, Network, PanelLeftClose, Plus, Search, Sun } from 'lucide-react'
 import { api, type ChatSummary } from '../lib/api'
+import { useAccount, useSignOut } from '../lib/account'
 import { motion } from 'motion/react'
 import { spotlightMove } from './ui/Spotlight'
 import { Button } from './ui/Button'
@@ -39,6 +40,8 @@ export default function Sidebar({
     [draft, setDraft] = useState(''),
     [deleting, setDeleting] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const account = useAccount(),
+    signOut = useSignOut()
   const chats = useQuery({ queryKey: ['chats'], queryFn: api.listChats })
   const health = useQuery({ queryKey: ['health'], queryFn: api.health, refetchInterval: 60000, retry: false })
   const hits = useQuery({
@@ -282,6 +285,20 @@ export default function Sidebar({
         <div className="mt-5 flex items-center gap-2 font-mono text-[11px] text-faint">
           <span className={`h-1.5 w-1.5 rounded-full ${health.data?.assistant ? 'bg-clear' : 'bg-faint'}`} />
           {health.data?.assistant ? 'All systems normal' : 'Assistant offline'}
+        </div>
+        <div className="account-row">
+          <span className="account-avatar" aria-hidden="true">
+            {account.email[0]}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm" title={account.email}>
+              {account.email}
+            </span>
+            <span className="eyebrow">{account.role === 'admin' ? 'Admin' : 'User'}</span>
+          </span>
+          <Button variant="icon" aria-label="Sign out" title="Sign out" onClick={() => void signOut()}>
+            <LogOut size={17} />
+          </Button>
         </div>
       </div>
     </div>

@@ -1,9 +1,10 @@
-import { Download } from 'lucide-react'
+import { Clock, Download } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { animate, motion, useReducedMotion } from 'motion/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { api, type Verdict } from '../../lib/api'
+import { useAccount } from '../../lib/account'
 import { Button } from '../ui/Button'
 import { Pill } from '../ui/Pill'
 
@@ -42,6 +43,7 @@ function RiskScore({ score, color }: { score: number; color: string }) {
 }
 export default function ReportCard({ id }: { id: string }) {
   const reduced = useReducedMotion()
+  const account = useAccount()
   const qc = useQueryClient(),
     navigate = useNavigate()
   const report = useQuery({ queryKey: ['report', id], queryFn: () => api.report(id) })
@@ -105,7 +107,12 @@ export default function ReportCard({ id }: { id: string }) {
           {expanded ? 'Show less' : 'Show more'}
         </button>
       )}
-      {r.status === 'awaiting_officer' ? (
+      {r.status === 'awaiting_officer' && account.role !== 'admin' ? (
+        <p className="mt-5 flex items-center gap-2 border-t border-line pt-4 text-sm text-muted">
+          <Clock size={15} className="text-review" />
+          Waiting for an admin to approve this report.
+        </p>
+      ) : r.status === 'awaiting_officer' ? (
         <div className="mt-5 border-t border-line pt-4">
           {!changing ? (
             <div className="flex flex-wrap gap-2">

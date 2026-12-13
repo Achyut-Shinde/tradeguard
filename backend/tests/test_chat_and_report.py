@@ -144,6 +144,7 @@ def test_decision_tool_reports_errors_instead_of_raising(monkeypatch):
         raise screening_service.ScreeningError(409, "This screening is not waiting for a decision.")
 
     monkeypatch.setattr(screening_service, "decide", boom)
+    monkeypatch.setattr(tools, "chat_account", lambda _: ("officer@example.test", True))   # an admin's chat
     decide = {t.name: t for t in tools.make_report_tools("c1")}["submit_officer_decision"]
     out = json.loads(decide.invoke({"deal_id": "DL-1", "action": "approve"}))
     assert "not waiting" in out["error"]

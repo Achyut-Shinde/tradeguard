@@ -15,7 +15,7 @@ from app.core.config import get_settings
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS chats (
-    id TEXT PRIMARY KEY, title TEXT, deal_id TEXT, created_at TEXT, updated_at TEXT);
+    id TEXT PRIMARY KEY, title TEXT, deal_id TEXT, created_at TEXT, updated_at TEXT, owner TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT REFERENCES chats(id) ON DELETE CASCADE,
     role TEXT, content TEXT, tools TEXT, created_at TEXT, embedding TEXT, attachments TEXT);
@@ -36,15 +36,29 @@ def _db() -> sqlite3.Connection:
     db.executescript(SCHEMA)
     if "attachments" not in {r["name"] for r in db.execute("PRAGMA table_info(messages)")}:
         db.execute("ALTER TABLE messages ADD COLUMN attachments TEXT")   # older chats.db
+    if "owner" not in {r["name"] for r in db.execute("PRAGMA table_info(chats)")}:
+        db.execute("ALTER TABLE chats ADD COLUMN owner TEXT DEFAULT ''")   # chats from before sign-in
     return db
 
 
-def create_chat(title: str = "", deal_id: str = "") -> dict:
+def _visible(owner: str | None, is_admin: bool) -> tuple[str, tuple]:
+    """SQL filter for the chats an account may see: its own (admins also see chats from before sign-in)."""
+    if owner is None:
+        return "1 = 1", ()
+    return ("(c.owner = ? OR (c.owner = '' AND ?))", (owner, int(is_admin)))
+
+
+def create_chat(title: str = "", deal_id: str = "", owner: str = "") -> dict:
     chat = {"id": "chat-" + uuid.uuid4().hex[:10], "title": title or "New chat", "deal_id": deal_id or "",
-            "created_at": _now(), "updated_at": _now()}
+            "created_at": _now(), "updated_at": _now(), "owner": owner}
     with _db() as db:
-        db.execute("INSERT INTO chats VALUES (:id, :title, :deal_id, :created_at, :updated_at)", chat)
+        db.execute("INSERT INTO chats (id, title, deal_id, created_at, updated_at, owner) "
+                   "VALUES (:id, :title, :deal_id, :created_at, :updated_at, :owner)", chat)
     return chat
+
+
+def can_see(chat: dict, owner: str, is_admin: bool) -> bool:
+    return chat.get("owner", "") == owner or (not chat.get("owner") and is_admin)
 
 
 def get_chat(chat_id: str) -> dict | None:
@@ -53,10 +67,12 @@ def get_chat(chat_id: str) -> dict | None:
     return dict(row) if row else None
 
 
-def list_chats(limit: int = 100) -> list[dict]:
+def list_chats(limit: int = 100, owner: str | None = None, is_admin: bool = False) -> list[dict]:
+    where, args = _visible(owner, is_admin)
     with _db() as db:
-        rows = db.execute("""SELECT c.*, (SELECT count(*) FROM messages m WHERE m.chat_id = c.id) AS messages
-                             FROM chats c ORDER BY updated_at DESC LIMIT ?""", (limit,)).fetchall()
+        rows = db.execute(f"""SELECT c.*, (SELECT count(*) FROM messages m WHERE m.chat_id = c.id) AS messages
+                              FROM chats c WHERE {where} ORDER BY updated_at DESC LIMIT ?""",
+                          (*args, limit)).fetchall()
     return [dict(r) for r in rows]
 
 
@@ -95,12 +111,16 @@ def messages(chat_id: str) -> list[dict]:
             for r in rows]
 
 
-def search(query_vector: list[float], exclude_chat: str = "", limit: int = 5, min_score: float = 0.3) -> list[dict]:
-    """Messages from saved chats most similar in meaning to the query (cosine similarity)."""
+def search(query_vector: list[float], exclude_chat: str = "", limit: int = 5, min_score: float = 0.3,
+           owner: str | None = None, is_admin: bool = False) -> list[dict]:
+    """Messages from saved chats most similar in meaning to the query (cosine similarity), limited to the
+    chats the account may see."""
+    where, args = _visible(owner, is_admin)
     with _db() as db:
-        rows = db.execute("""SELECT m.id, m.chat_id, m.role, m.content, m.created_at, m.embedding, c.title
-                             FROM messages m JOIN chats c ON c.id = m.chat_id
-                             WHERE m.embedding IS NOT NULL AND m.chat_id != ?""", (exclude_chat,)).fetchall()
+        rows = db.execute(f"""SELECT m.id, m.chat_id, m.role, m.content, m.created_at, m.embedding, c.title
+                              FROM messages m JOIN chats c ON c.id = m.chat_id
+                              WHERE m.embedding IS NOT NULL AND m.chat_id != ? AND {where}""",
+                          (exclude_chat, *args)).fetchall()
     if not rows:
         return []
     matrix = np.array([json.loads(r["embedding"]) for r in rows], dtype=np.float32)

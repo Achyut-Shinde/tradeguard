@@ -1,0 +1,98 @@
+"""Sign-in, sessions, roles and per-account chats (no OpenAI, no Neo4j)."""
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core import auth
+
+
+@pytest.fixture
+def app_client(monkeypatch, tmp_path):
+    from app.core.config import get_settings
+    from app.core.security import limiter
+    from app.main import app
+    monkeypatch.setattr(get_settings(), "storage_dir", tmp_path)
+    limiter.reset()
+    auth.save_user("analyst@example.test", "test-pass-1", "user")
+    auth.save_user("officer@example.test", "test-pass-2", "admin")
+    return app
+
+
+def signed_in(app, email, password):
+    client = TestClient(app)
+    r = client.post("/web/auth/login", json={"email": email, "password": password})
+    assert r.status_code == 200, r.text
+    return client
+
+
+def test_password_hash_roundtrip():
+    stored = auth.hash_password("s3cret!")
+    assert stored.startswith("scrypt$") and "s3cret" not in stored
+    assert auth.verify_password("s3cret!", stored) and not auth.verify_password("wrong", stored)
+    assert not auth.verify_password("x", "garbage")
+
+
+def test_everything_needs_a_session(app_client):
+    client = TestClient(app_client)
+    for path in ("/web/chats", "/web/health", "/web/graph/search?q=ab", "/web/auth/me", "/screen/batch"):
+        assert client.get(path).status_code in (401, 405), path
+    assert client.post("/web/chats").status_code == 401
+
+
+def test_login_logout_and_bad_password(app_client):
+    client = TestClient(app_client)
+    bad = client.post("/web/auth/login", json={"email": "analyst@example.test", "password": "nope"})
+    assert bad.status_code == 401 and bad.json()["detail"] == "Email or password is incorrect."
+    unknown = client.post("/web/auth/login", json={"email": "nobody@example.test", "password": "nope"})
+    assert unknown.json()["detail"] == bad.json()["detail"]          # no hint which part was wrong
+    r = client.post("/web/auth/login", json={"email": "  Analyst@Example.test ", "password": "test-pass-1"})
+    assert r.json() == {"email": "analyst@example.test", "role": "user"}
+    cookie = r.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=strict" in cookie
+    assert client.get("/web/auth/me").json()["role"] == "user"
+    client.post("/web/auth/logout")
+    assert client.get("/web/auth/me").status_code == 401
+
+
+def test_password_reset_ends_sessions(app_client):
+    client = signed_in(app_client, "analyst@example.test", "test-pass-1")
+    auth.save_user("analyst@example.test", "new-pass-9", "user")
+    assert client.get("/web/auth/me").status_code == 401
+
+
+def test_login_is_rate_limited(app_client):
+    client = TestClient(app_client)
+    codes = [client.post("/web/auth/login", json={"email": "x@example.test", "password": "bad"}).status_code
+             for _ in range(12)]
+    assert codes[-1] == 429
+
+
+def test_chats_are_private_per_account(app_client):
+    analyst = signed_in(app_client, "analyst@example.test", "test-pass-1")
+    officer = signed_in(app_client, "officer@example.test", "test-pass-2")
+    chat = analyst.post("/web/chats").json()
+    assert [c["id"] for c in analyst.get("/web/chats").json()] == [chat["id"]]
+    assert officer.get("/web/chats").json() == []
+    assert officer.get(f"/web/chats/{chat['id']}").status_code == 404
+    assert officer.delete(f"/web/chats/{chat['id']}").status_code == 404
+
+
+def test_only_admin_decides(app_client):
+    analyst = signed_in(app_client, "analyst@example.test", "test-pass-1")
+    r = analyst.post("/web/reports/DL-NOPE/decision", json={"action": "approve"})
+    assert r.status_code == 403
+    officer = signed_in(app_client, "officer@example.test", "test-pass-2")
+    assert officer.post("/web/reports/DL-NOPE/decision", json={"action": "approve"}).status_code == 404
+
+
+def test_assistant_decision_tool_respects_role(app_client):
+    from app.chat import store
+    from app.chat.tools import make_report_tools
+    chat = store.create_chat(owner="analyst@example.test")
+    decide = {t.name: t for t in make_report_tools(chat["id"])}["submit_officer_decision"]
+    out = decide.invoke({"deal_id": "DL-1", "action": "approve"})
+    assert "Only an admin" in out
+
+
+def test_internal_api_is_admin_only(app_client):
+    analyst = signed_in(app_client, "analyst@example.test", "test-pass-1")
+    assert analyst.get("/chats").status_code == 403

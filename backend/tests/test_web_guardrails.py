@@ -90,9 +90,13 @@ def client(monkeypatch, tmp_path):
     from app.core.config import get_settings
     from app.core.security import limiter
     from app.main import app
+    from app.core import auth
     monkeypatch.setattr(get_settings(), "storage_dir", tmp_path)
     limiter.reset()
-    return TestClient(app)
+    auth.save_user("analyst@example.test", "test-pass-1", "user")
+    client = TestClient(app)
+    assert client.post("/web/auth/login", json={"email": "analyst@example.test", "password": "test-pass-1"}).status_code == 200
+    return client
 
 
 def test_web_chat_crud_hides_internals(client):

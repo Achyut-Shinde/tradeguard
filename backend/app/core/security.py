@@ -64,11 +64,17 @@ class RateLimiter:
 
 
 limiter = RateLimiter()
-LIMITS = {"chat": 20, "read": 120, "graph": 60, "report": 10}
+LIMITS = {"chat": 20, "read": 120, "graph": 60, "report": 10, "login": 10}
+
+
+LOOPBACK = {"127.0.0.1", "::1"}
 
 
 def client_key(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+    """The caller's IP. Behind the local nginx proxy, trust its X-Real-IP header (only from loopback)."""
+    host = request.client.host if request.client else "unknown"
+    real = request.headers.get("x-real-ip", "").strip()
+    return real if host in LOOPBACK and real else host
 
 
 def rate_limit(bucket: str):

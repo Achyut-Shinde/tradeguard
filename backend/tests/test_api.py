@@ -20,8 +20,11 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setattr(get_settings(), "storage_dir", tmp_path)
     monkeypatch.setattr(screening_graph, "llm_available", lambda: False)
     monkeypatch.setattr(screening_graph, "get_checkpointer", lambda: saver)
+    from app.core.auth import require_admin
     from app.main import app
-    return TestClient(app)
+    app.dependency_overrides[require_admin] = lambda: {"email": "admin@example.test", "role": "admin"}
+    yield TestClient(app)
+    app.dependency_overrides.clear()
 
 
 def test_health(client):
